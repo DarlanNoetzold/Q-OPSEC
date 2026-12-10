@@ -199,6 +199,13 @@ if (-not (Test-Path $venvPath)) {
 $venvPython = Join-Path $venvPath 'Scripts\python.exe'
 if (-not (Test-Path $venvPython)) { throw "venv sem python em $venvPath" }
 
+# numpy 2.5 / scipy 1.18 exigem Python >= 3.12
+& $venvPython -c 'import sys; sys.exit(0 if sys.version_info >= (3, 12) else 1)' 2>$null
+if ($LASTEXITCODE -ne 0) {
+    $pyVer = (& $venvPython -V 2>&1)
+    throw "venv com $pyVer; remova $venvPath e rode de novo com Python 3.12+ (winget install Python.Python.3.13)"
+}
+
 & $venvPython -m pip install --upgrade pip setuptools wheel | Out-Null
 
 Write-Host 'Instalando numpy/pandas/scipy/matplotlib/scikit-learn...'
@@ -214,9 +221,16 @@ Write-Host 'Instalando torch (build CPU - mais rapido que o com CUDA)...'
 Write-Host 'Instalando qiskit e qiskit-aer...'
 & $venvPython -m pip install qiskit==2.5.1 qiskit-aer==0.17.2 | Out-Null
 
-Write-Host 'Instalando oqs (Post-Quantum)...'
-& $venvPython -m pip install oqs 2>$null
-if ($LASTEXITCODE -ne 0) { Write-Warn 'oqs nao instalado; o KMS pode degradar (tente instalar manualmente: pip install oqs)' }
+Write-Host 'Instalando liboqs-python (Post-Quantum)...'
+# O pacote "oqs" do PyPI NAO e o liboqs-python; instale o binding oficial.
+# Ele exige a DLL do liboqs no PATH (https://github.com/open-quantum-safe/liboqs).
+& $venvPython -m pip uninstall -y oqs 2>$null | Out-Null
+& $venvPython -m pip install liboqs-python 2>$null
+if ($LASTEXITCODE -ne 0) { Write-Warn 'liboqs-python nao instalado; o KMS sobe sem ML-KEM/ML-DSA via liboqs' }
+else {
+    & $venvPython -c 'import oqs; print("  [OK] liboqs-python:", len(oqs.get_enabled_kem_mechanisms()), "KEMs")' 2>$null
+    if ($LASTEXITCODE -ne 0) { Write-Warn 'liboqs-python instalado, mas a DLL do liboqs nao foi encontrada no PATH' }
+}
 
 Write-Host 'Instalando requirements raiz e de submodulos...'
 $reqFiles = @(Get-ChildItem -Path $InstallDir -Recurse -Filter 'requirements*.txt' -ErrorAction SilentlyContinue |
