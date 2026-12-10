@@ -354,6 +354,17 @@ else
         docker_run run -d --name qopsec-mosquitto --restart unless-stopped \
             -p 1883:1883 eclipse-mosquitto:2 >/dev/null || warn "falha ao subir qopsec-mosquitto"
     fi
+    # pre-pull das imagens gerenciadas pelo orquestrador: sem isso o /start/all
+    # fica minutos puxando imagem e o instalador parece travado
+    for img in redis:7.4.3 rabbitmq:3.13-management prom/prometheus grafana/grafana \
+               otel/opentelemetry-collector-contrib:0.115.1; do
+        if docker_run image inspect "$img" >/dev/null 2>&1; then
+            echo "  imagem $img ja presente"
+        else
+            echo "  baixando $img..."
+            docker_run pull -q "$img" >/dev/null 2>&1 || warn "falha ao baixar $img"
+        fi
+    done
     ok "infra docker pronta"
 fi
 
@@ -387,9 +398,11 @@ STUP="$INSTALL_DIR/start_qopsec_linux.sh"
 if [ -f "$STUP" ]; then (cd "$INSTALL_DIR" && bash "$STUP" --skip-services); fi
 
 if wait_health "http://127.0.0.1:8090/architecture/status" "Orquestrador" 36; then
-    echo "  disparando /start/all..."
-    curl -sf -X POST "http://127.0.0.1:8090/start/all" >/dev/null 2>&1 \
-        && ok "/start/all disparado" || warn "falha no /start/all"
+    echo "  disparando /start/all em background..."
+    ( curl -sf --max-time 1200 -X POST "http://127.0.0.1:8090/start/all" >/dev/null 2>&1 \
+        && echo "  [OK] /start/all concluido" >> "$INSTALL_DIR/logs/start_all.log" \
+        || echo "  [AVISO] /start/all nao concluiu" >> "$INSTALL_DIR/logs/start_all.log" ) &
+    ok "/start/all disparado (acompanhe em logs/start_all.log)"
 else
     fail "Orquestrador nao subiu; veja $INSTALL_DIR/logs/qopsec.err.log"
 fi
@@ -410,7 +423,7 @@ healths=(
     "http://127.0.0.1:9091/-/healthy|prometheus (9091)"
 )
 pending=("${healths[@]}")
-for round in $(seq 1 60); do
+for round in $(seq 1 120); do
     still=()
     for entry in "${pending[@]}"; do
         url="${entry%%|*}"; nome="${entry##*|}"
@@ -418,7 +431,7 @@ for round in $(seq 1 60); do
     done
     pending=("${still[@]}")
     [ "${#pending[@]}" -eq 0 ] && break
-    [ "$round" -lt 60 ] && sleep 5
+    [ "$round" -lt 120 ] && sleep 5
 done
 if [ "${#pending[@]}" -gt 0 ]; then
     for entry in "${pending[@]}"; do warn "${entry##*|} fora do ar"; done
