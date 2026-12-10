@@ -266,6 +266,15 @@ def is_pid_running(pid: int) -> bool:
             return str(pid) in out.decode(errors="ignore")
         else:
             os.kill(pid, 0)
+            # zumbi responde ao sinal 0 mas nao esta rodando; sem isso o pidfile
+            # travado impede o restart do servico
+            try:
+                with open(f"/proc/{pid}/stat", "r", encoding="utf-8", errors="ignore") as fh:
+                    state = fh.read().rsplit(")", 1)[1].split()[0]
+                if state == "Z":
+                    return False
+            except (OSError, IndexError):
+                pass
             return True
     except Exception:
         return False

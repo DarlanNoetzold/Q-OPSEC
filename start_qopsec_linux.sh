@@ -8,6 +8,10 @@ set -euo pipefail
 INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DPF="$INSTALL_DIR/qopsec_env/bin/python"
 
+# os servicos do services.yaml chamam "python"; em Debian/Ubuntu limpos so existe
+# python3, entao o venv precisa vir primeiro no PATH dos processos filhos
+export PATH="$INSTALL_DIR/qopsec_env/bin:$PATH"
+
 arg_skip=0
 for a in "$@"; do [ "$a" = "--skip-services" ] && arg_skip=1; done
 
@@ -20,11 +24,15 @@ PIDF="$INSTALL_DIR/logs/orchestrator.pid"
 SECRETS_FILE="$HOME/.config/qopsec/middleware.env"
 if [ -f "$SECRETS_FILE" ]; then
     # shellcheck disable=SC1090
+    set -a
     source "$SECRETS_FILE"
+    set +a
     echo "[OK] Segredos carregados de $SECRETS_FILE"
 elif [ -f "$INSTALL_DIR/middleware.env" ]; then
     # shellcheck disable=SC1090
+    set -a
     source "$INSTALL_DIR/middleware.env"
+    set +a
     echo "[OK] Segredos carregados do middleware.env do repositorio"
 else
     echo "[ERRO] Segredos nao encontrados. Rode o install.sh primeiro." >&2

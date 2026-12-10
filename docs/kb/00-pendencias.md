@@ -424,3 +424,4 @@ curl -s -X POST -H 'Content-Type: application/json' -H "Idempotency-Key: kb14-$(
 | KB-006 | Carga no pipeline assíncrono | 2026-11-18 | 100 req, 100% 202, p95 25 ms, fila drenada |
 | KB-007 | pgBouncer 6432 + réplica 5433 | 2026-11-18 | `pg_is_in_recovery=t`, escrita replicada, `replica_configured: true` |
 | KB-005 | Validação estática dos manifests k8s | 2026-11-18 | `tests/test_k8s_manifests.py`, 98 passed, 29 documentos |
+| KB-015 | Instalador Linux tolerante a distro e PQC real | 2026-12-09 | `install.sh --check` em Debian 12/Ubuntu 22.04/24.04; liboqs compilado + `liboqs-python`; health com retentativa |

@@ -3,8 +3,8 @@
 Guia passo a passo para instalar, verificar, operar e atualizar o Q-OPSEC em
 Debian/Ubuntu usando a branch de distribuição `package/linux`.
 
-Tempo estimado: **20–40 min** (a maior parte é download e compilação de
-dependências Python). Espaço em disco: **~10 GB** livres.
+Tempo estimado: **25–45 min** (a maior parte é download e compilação de
+dependências Python e do liboqs). Espaço em disco: **~10 GB** livres.
 
 ---
 
@@ -12,16 +12,22 @@ dependências Python). Espaço em disco: **~10 GB** livres.
 
 | Item | Mínimo |
 | --- | --- |
-| Distribuição | Debian 12 / Ubuntu 22.04 ou 24.04 (qualquer derivada com `apt`) |
+| Distribuição | Debian 12/13, Ubuntu 22.04/24.04 ou derivada com `apt` |
 | Arquitetura | x86_64 ou arm64 |
 | Memória | 8 GB (16 GB recomendado para treinar modelos) |
 | Disco | 10 GB livres |
+| Python | 3.12+ (o instalador baixa um Python 3.12 via `uv` se o sistema tiver versão menor) |
 | Acesso | usuário com `sudo` (ou root) |
-| Rede | saída para `github.com`, `pypi.org` e Docker Hub |
-| Programas | `curl` e `git` (o instalador instala o resto) |
+| Rede | saída para `github.com`, `pypi.org`, `astral.sh` e Docker Hub |
+| Programas | `curl` e `git` (o instalador instala o resto, inclusive eles) |
 
 Portas que precisam estar livres: **8090, 8000–8005, 8080, 8083, 8088, 9009,
 65534, 5432, 6380, 5673, 15673, 9091, 3001, 1883, 27017**.
+
+> **Por que Python 3.12+?** `numpy==2.5.1` e `scipy==1.18.0` (pinados no
+> `requirements.txt`) não publicam wheels para 3.10/3.11. Em Debian 12 (3.11) e
+> Ubuntu 22.04 (3.10) o instalador detecta isso e cria o venv com um Python 3.12
+> baixado pelo `uv`, sem mexer no Python do sistema.
 
 ---
 
@@ -41,29 +47,46 @@ less /tmp/qopsec-install.sh          # inspeção opcional
 bash /tmp/qopsec-install.sh
 ```
 
+### 2.3 Conferir o ambiente sem instalar nada
+
+```bash
+bash /tmp/qopsec-install.sh --check
+```
+
+Mostra distro, disco livre, Python encontrado e o que falta (curl, git, Docker,
+Java, Maven), sem alterar o sistema.
+
 O instalador usa `sudo` quando necessário. Se você já é root, ele não pede senha.
 
 ---
 
 ## 3. O que o instalador faz
 
-O script executa nove etapas e imprime `[OK]`/`[AVISO]` em cada uma:
+O script executa onze etapas e imprime `[OK]`/`[AVISO]` em cada uma. Falhas em
+itens opcionais (xgboost, torch, qiskit, liboqs) viram aviso e não abortam a
+instalação.
 
 | Etapa | Ação |
 | --- | --- |
-| 1/9 | `apt-get install` de `build-essential`, `cmake`, `ninja-build`, `libssl-dev`, `python3-dev/venv/pip`, `openjdk-21-jdk`, `maven`, `docker.io`, `docker-compose-v2`, `mosquitto` e adiciona o usuário ao grupo `docker` |
-| 2/9 | Clona a branch `package/linux` em `~/Q-OPSEC` (reutiliza o diretório se já existir) |
-| 3/9 | Copia `services.yaml` para `services.yaml.orig` e troca `192.168.18.18` por `127.0.0.1` |
-| 4/9 | Gera `~/.config/qopsec/middleware.env` (0600) com senhas aleatórias de Redis e RabbitMQ |
-| 5/9 | Cria o venv `qopsec_env` e instala numpy/pandas/scipy/scikit-learn, xgboost/catboost/lightgbm, torch (CPU), qiskit/qiskit-aer, `oqs` e todos os `requirements*.txt` do repositório |
-| 6/9 | Sobe `qopsec-postgres` (16), `qopsec-mongo` (7) e `qopsec-mosquitto` (2) e cria os bancos `context_db`, `intercept_db` e `validation_send` |
-| 7/9 | Inicia o orquestrador na 8090 (`start_qopsec_linux.sh --skip-services`) e dispara `POST /start/all` |
-| 8/9 | Testa o `/health` dos dez serviços e o `/actuator/health` das três APIs Java |
-| 9/9 | Imprime URLs, caminho dos segredos e comandos de start/stop |
+| 1/11 | Verifica distro, arquitetura, disco livre e procura Python ≥ 3.12 |
+| 2/11 | `apt-get install` tolerante: instala só o que existe no apt (`build-essential`, `cmake`, `ninja-build`, `libssl-dev`, `python3-dev/venv/pip`, `maven`, `docker.io`, `mosquitto-clients`); JDK 21 com fallback para 17; adiciona o usuário ao grupo `docker` |
+| 3/11 | Clona a branch `package/linux` em `~/Q-OPSEC` (reutiliza o diretório se já existir) |
+| 4/11 | Copia `services.yaml` para `services.yaml.orig` e troca `192.168.18.18` por `127.0.0.1` (idempotente) |
+| 5/11 | Gera `~/.config/qopsec/middleware.env` (0600) com senhas aleatórias de Redis e RabbitMQ |
+| 6/11 | Cria o venv `qopsec_env` com Python ≥ 3.12 (via `uv` quando o sistema é mais antigo) |
+| 7/11 | Instala numpy/pandas/scipy/scikit-learn, xgboost/catboost/lightgbm, torch (CPU), qiskit/qiskit-aer e todos os `requirements*.txt` do repositório |
+| 8/11 | Compila o **liboqs** e instala o **liboqs-python** (PQC real: ML-KEM/ML-DSA), com teste de fumaça que lista os mecanismos habilitados |
+| 9/11 | Sobe `qopsec-postgres` (16), `qopsec-mongo` (7) e `qopsec-mosquitto` (2) e cria os bancos `context_db`, `intercept_db` e `validation_send` |
+| 10/11 | Compila as três APIs Spring (`mvn package`) para o primeiro start não baixar o mundo Maven |
+| 11/11 | Inicia o orquestrador na 8090, dispara `POST /start/all`, valida os dez serviços Python e as três APIs Java com retentativa e roda um pipeline de ponta a ponta |
 
-Redis, RabbitMQ, Prometheus e Grafana **não** são criados pelo instalador: eles
-sobem como containers gerenciados pelo próprio orquestrador (label
-`com.qopsec.managed-by=orchestrator`), com portas presas a `127.0.0.1`.
+Redis, RabbitMQ, Prometheus, Grafana e o coletor OTLP **não** são criados pelo
+instalador: eles sobem como containers gerenciados pelo próprio orquestrador
+(label `com.qopsec.managed-by=orchestrator`), com portas presas a `127.0.0.1`.
+
+O instalador **não** instala o broker `mosquitto` do apt (apenas os clientes),
+para não disputar a porta 1883 com o container `qopsec-mosquitto`. Se a 1883 já
+estiver ocupada por outro broker, o container é pulado com aviso.
 
 ---
 
@@ -76,6 +99,7 @@ INSTALL_DIR=/opt/qopsec \
 BRANCH=package/linux \
 REPO_URL=https://github.com/DarlanNoetzold/Q-OPSEC.git \
 SKIP_DOCKER=0 \
+SKIP_JAVA_BUILD=0 \
 bash /tmp/qopsec-install.sh
 ```
 
@@ -85,6 +109,8 @@ bash /tmp/qopsec-install.sh
 | `BRANCH` | `package/linux` | branch clonada |
 | `REPO_URL` | `https://github.com/DarlanNoetzold/Q-OPSEC.git` | fork espelho |
 | `SKIP_DOCKER` | `0` | `1` pula os containers de infra (Postgres/Mongo/Mosquitto) |
+| `SKIP_JAVA_BUILD` | `0` | `1` pula o `mvn package` das APIs Spring |
+| `LIBOQS_SRC` | `~/.cache/qopsec/liboqs` | onde o fonte do liboqs é clonado/compilado |
 
 ---
 
@@ -126,6 +152,16 @@ curl -s -X POST http://127.0.0.1:8090/run-pipeline \
 ```
 
 Esperado: `"status": "succeeded"`, `"steps"` com 11 entradas e `"failed_steps": []`.
+
+Conferir o PQC (liboqs):
+
+```bash
+~/Q-OPSEC/qopsec_env/bin/python -c \
+  'import oqs; print(len(oqs.get_enabled_kem_mechanisms()), "KEMs", len(oqs.get_enabled_sig_mechanisms()), "sigs")'
+```
+
+Esperado: dezenas de KEMs e assinaturas (ML-KEM, ML-DSA, Falcon, SPHINCS+...).
+Se falhar, veja a seção 8.
 
 ---
 
@@ -180,12 +216,15 @@ continua em `services.yaml.orig`.
 
 | Sintoma | Causa | Correção |
 | --- | --- | --- |
-| `permission denied` ao usar `docker` | usuário ainda não está no grupo `docker` | `newgrp docker` ou reabra a sessão |
+| `permission denied` ao usar `docker` | usuário ainda não está no grupo `docker` | `newgrp docker` ou reabra a sessão (o instalador usa `sudo docker` até lá) |
 | `daemon Docker nao responde` | serviço parado | `sudo systemctl start docker` e rode o instalador de novo |
 | `Orquestrador nao subiu` | porta 8090 ocupada ou erro no venv | `ss -ltnp \| grep 8090` e `tail -50 ~/Q-OPSEC/logs/qopsec.err.log` |
-| `oqs nao instalou` | falta `libssl-dev`/compilador | `sudo apt-get install -y build-essential libssl-dev cmake ninja-build` e `pip install oqs` no venv |
-| APIs Java fora do ar | Postgres não subiu ou banco ausente | `docker logs qopsec-postgres` e confira `context_db`, `intercept_db`, `validation_send` |
+| `venv criado com Python < 3.12` | venv antigo no diretório | `rm -rf ~/Q-OPSEC/qopsec_env` e rode o instalador de novo |
+| `uv nao conseguiu baixar o Python 3.12` | sem saída para `astral.sh`/GitHub | instale Python 3.12 pelo apt (`python3.12-venv`) ou use Ubuntu 24.04 |
+| `PQC indisponivel` / `liboqs-python` falhou | falta compilador/libssl ou build do liboqs quebrou | `sudo apt-get install -y build-essential cmake ninja-build libssl-dev pkg-config` e rode `bash install.sh` de novo (etapa 8) |
+| APIs Java fora do ar | Postgres não subiu, banco ausente ou build falhou | `docker logs qopsec-postgres`, confira `context_db`, `intercept_db`, `validation_send` e `~/Q-OPSEC/logs/<api>.log` |
 | `pip` falha em `torch` | índice CPU inacessível | `~/Q-OPSEC/qopsec_env/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu` |
+| `porta 1883 ja ocupada` | broker local (ex.: mosquitto do apt) | `sudo systemctl stop mosquitto` ou remova o pacote; o container `qopsec-mosquitto` é opcional |
 | Serviço reinicia em loop | dependência ainda subindo | aguarde 60 s e confira `curl :8090/services` |
 
 ---
@@ -195,7 +234,7 @@ continua em `services.yaml.orig`.
 ```bash
 bash ~/Q-OPSEC/stop_qopsec_linux.sh --remove-containers
 docker rm -f qopsec-redis qopsec-rabbitmq qopsec-prom qopsec-graf 2>/dev/null
-rm -rf ~/Q-OPSEC ~/.config/qopsec
+rm -rf ~/Q-OPSEC ~/.config/qopsec ~/.cache/qopsec
 ```
 
 Os containers gerenciados pelo orquestrador usam o label

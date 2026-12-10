@@ -73,11 +73,19 @@ Serviços principais após a instalação (localhost):
 
 Requisitos: uma distro **Debian/Ubuntu**, `curl`/`git` e acesso a `sudo` (ou rodar
 como root). O instalador pede sudo para instalar as dependências de sistema
-(build-essential, CMake, Ninja, libssl, python3-dev/venv, JDK 21, Maven, Docker,
-Mosquitto), cria o ambiente Python com todas as dependências, ajusta o
+(build-essential, CMake, Ninja, libssl, python3-dev/venv, JDK 21 com fallback
+para 17, Maven, Docker, clientes Mosquitto), cria o ambiente Python **3.12+**
+(baixa um Python 3.12 via `uv` se a distro tiver versão menor), compila o
+**liboqs** e instala o `liboqs-python` (ML-KEM/ML-DSA reais), ajusta o
 `services.yaml` para `127.0.0.1`, gera os segredos locais, sobe a infraestrutura
-Docker (Redis, RabbitMQ, Prometheus, Grafana, PostgreSQL, MongoDB, Mosquitto) e
-inicia o orquestrador com todos os serviços.
+Docker (PostgreSQL, MongoDB, Mosquitto), compila as APIs Java e inicia o
+orquestrador com todos os serviços.
+
+Para conferir o ambiente sem instalar nada:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/DarlanNoetzold/Q-OPSEC/package/linux/install.sh) --check
+```
 
 **No bash (via pipe, one-liner):**
 
