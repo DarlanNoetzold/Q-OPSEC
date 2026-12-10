@@ -5,7 +5,7 @@ datasources:
     type: prometheus
     uid: prometheus
     access: proxy
-    url: http://192.168.18.18:9091
+    url: http://127.0.0.1:9091
     isDefault: true
     editable: true
     jsonData:

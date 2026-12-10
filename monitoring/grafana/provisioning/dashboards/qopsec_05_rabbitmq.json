@@ -53,7 +53,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rabbitmq_connections{instance=\"192.168.18.18:65534\"}",
+          "expr": "rabbitmq_connections{instance=\"127.0.0.1:65534\"}",
           "legendFormat": "Conexões",
           "refId": "A",
           "instant": true,
@@ -114,7 +114,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rabbitmq_channels{instance=\"192.168.18.18:65534\"}",
+          "expr": "rabbitmq_channels{instance=\"127.0.0.1:65534\"}",
           "legendFormat": "Channels",
           "refId": "A",
           "instant": true,
@@ -175,7 +175,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rabbitmq_published_total{instance=\"192.168.18.18:65534\"}",
+          "expr": "rabbitmq_published_total{instance=\"127.0.0.1:65534\"}",
           "legendFormat": "Publicados",
           "refId": "A",
           "instant": true,
@@ -236,7 +236,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rabbitmq_consumed_total{instance=\"192.168.18.18:65534\"}",
+          "expr": "rabbitmq_consumed_total{instance=\"127.0.0.1:65534\"}",
           "legendFormat": "Consumidos",
           "refId": "A",
           "instant": true,
@@ -310,7 +310,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_published_total{instance=\"192.168.18.18:65534\"}[1m])",
+          "expr": "rate(rabbitmq_published_total{instance=\"127.0.0.1:65534\"}[1m])",
           "legendFormat": "Publicados/s",
           "refId": "A",
           "instant": false,
@@ -368,7 +368,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_consumed_total{instance=\"192.168.18.18:65534\"}[1m])",
+          "expr": "rate(rabbitmq_consumed_total{instance=\"127.0.0.1:65534\"}[1m])",
           "legendFormat": "Consumidos/s",
           "refId": "A",
           "instant": false,
@@ -426,7 +426,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_acknowledged_total{instance=\"192.168.18.18:65534\"}[1m])",
+          "expr": "rate(rabbitmq_acknowledged_total{instance=\"127.0.0.1:65534\"}[1m])",
           "legendFormat": "Ack/s",
           "refId": "A",
           "instant": false,
@@ -438,7 +438,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_acknowledged_published_total{instance=\"192.168.18.18:65534\"}[1m])",
+          "expr": "rate(rabbitmq_acknowledged_published_total{instance=\"127.0.0.1:65534\"}[1m])",
           "legendFormat": "Ack Published/s",
           "refId": "B",
           "instant": false,
@@ -509,7 +509,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_failed_to_publish_total{instance=\"192.168.18.18:65534\"}[5m])",
+          "expr": "rate(rabbitmq_failed_to_publish_total{instance=\"127.0.0.1:65534\"}[5m])",
           "legendFormat": "Failed/s",
           "refId": "A",
           "instant": false,
@@ -567,7 +567,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_rejected_total{instance=\"192.168.18.18:65534\"}[5m])",
+          "expr": "rate(rabbitmq_rejected_total{instance=\"127.0.0.1:65534\"}[5m])",
           "legendFormat": "Rejected/s",
           "refId": "A",
           "instant": false,
@@ -625,7 +625,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_unrouted_published_total{instance=\"192.168.18.18:65534\"}[5m])",
+          "expr": "rate(rabbitmq_unrouted_published_total{instance=\"127.0.0.1:65534\"}[5m])",
           "legendFormat": "Unrouted/s",
           "refId": "A",
           "instant": false,
@@ -683,7 +683,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_requeued_total{instance=\"192.168.18.18:65534\"}[5m])",
+          "expr": "rate(rabbitmq_requeued_total{instance=\"127.0.0.1:65534\"}[5m])",
           "legendFormat": "Requeued/s",
           "refId": "A",
           "instant": false,
@@ -741,7 +741,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(rabbitmq_not_acknowledged_published_total{instance=\"192.168.18.18:65534\"}[5m])",
+          "expr": "rate(rabbitmq_not_acknowledged_published_total{instance=\"127.0.0.1:65534\"}[5m])",
           "legendFormat": "Not Ack/s",
           "refId": "A",
           "instant": false,

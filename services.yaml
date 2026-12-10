@@ -196,12 +196,11 @@ services:
     type: docker
     container_name: qopsec-prom
     image: prom/prometheus
-    ports:
-    - 9091:9090
+    network: host
     volumes:
     - monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     - logs/prometheus:/prometheus
-    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus]
+    command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --web.listen-address=:9091]
     restart: unless-stopped
     health: http://127.0.0.1:9091/-/healthy
     labels:
@@ -210,8 +209,7 @@ services:
     type: docker
     container_name: qopsec-graf
     image: grafana/grafana
-    ports:
-    - 3001:3000
+    network: host
     volumes:
     - monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
     - monitoring/grafana/grafana.ini:/etc/grafana/grafana.ini:ro

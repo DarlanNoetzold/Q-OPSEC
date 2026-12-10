@@ -183,7 +183,12 @@ mapfile -t CFG_FILES < <(grep -rl '192\.168\.18\.18' "$INSTALL_DIR" \
 for f in "${CFG_FILES[@]}"; do
     sed -i 's/192\.168\.18\.18/127.0.0.1/g' "$f"
 done
-ok "base_url 192.168.18.18 -> 127.0.0.1 (services.yaml + ${#CFG_FILES[@]} config(s) Python)"
+# monitoring: datasource do Grafana, scrape configs do Prometheus e dashboards
+if [ -d "$INSTALL_DIR/monitoring" ]; then
+    find "$INSTALL_DIR/monitoring" -type f \( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) \
+        -exec sed -i 's/192\.168\.18\.18/127.0.0.1/g' {} +
+fi
+ok "base_url 192.168.18.18 -> 127.0.0.1 (services.yaml + ${#CFG_FILES[@]} config(s) Python + monitoring)"
 
 step "[5/11] Segredos locais (Redis/RabbitMQ)"
 SECRETS_DIR="$HOME/.config/qopsec"
@@ -352,6 +357,10 @@ else
     ok "infra docker pronta"
 fi
 
+# prometheus roda como uid 65534 e precisa escrever no TSDB montado do host
+mkdir -p "$INSTALL_DIR/logs/prometheus"
+sudorun chown -R 65534:65534 "$INSTALL_DIR/logs/prometheus" 2>/dev/null || true
+
 step "[10/11] Compilando APIs Java (mvn package)"
 if [ "$SKIP_JAVA_BUILD" = "1" ] || [ "$SKIP_JAVA_BUILD" = "true" ]; then
     warn "SKIP_JAVA_BUILD ativo; o primeiro start usara mvn spring-boot:run"
@@ -397,6 +406,8 @@ healths=(
     "http://127.0.0.1:8083/health|confiability_service (8083)"
     "http://127.0.0.1:8088/api/v1/health|classification_agent (8088)"
     "http://127.0.0.1:9009/health|rl_engine (9009)"
+    "http://127.0.0.1:3001/api/health|grafana (3001)"
+    "http://127.0.0.1:9091/-/healthy|prometheus (9091)"
 )
 pending=("${healths[@]}")
 for round in $(seq 1 60); do

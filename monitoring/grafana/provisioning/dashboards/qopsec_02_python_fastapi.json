@@ -803,7 +803,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "rate(flask_http_request_total{instance=\"192.168.18.18:8083\"}[1m])",
+          "expr": "rate(flask_http_request_total{instance=\"127.0.0.1:8083\"}[1m])",
           "legendFormat": "{{method}} {{status}}",
           "refId": "A",
           "instant": false,
@@ -861,7 +861,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum(rate(flask_http_request_duration_seconds_bucket{instance=\"192.168.18.18:8083\"}[5m])) by (le, path))",
+          "expr": "histogram_quantile(0.95, sum(rate(flask_http_request_duration_seconds_bucket{instance=\"127.0.0.1:8083\"}[5m])) by (le, path))",
           "legendFormat": "P95 {{path}}",
           "refId": "A",
           "instant": false,
