@@ -968,18 +968,22 @@ async def _autostart_services(names: list) -> None:
 async def _startup():
     global CACHE, REDIS_CLIENT, JOB_QUEUE, _METRICS_TASK
     load_config()
+    docker_managed = docker_available()
     for name in ("qopsec_redis", "qopsec_rabbitmq"):
         cfg = CONFIG.get("services", {}).get(name)
         if not cfg:
             raise RuntimeError(f"Required managed infrastructure service is missing: {name}")
         container_name = cfg.get("container_name", name)
-        if docker_container_exists(container_name):
-            if "com.qopsec.managed-by=orchestrator" not in docker_container_labels(container_name):
-                raise RuntimeError(f"Refusing to use existing unowned infrastructure container: {container_name}")
+        if docker_managed:
+            if docker_container_exists(container_name):
+                if "com.qopsec.managed-by=orchestrator" not in docker_container_labels(container_name):
+                    raise RuntimeError(f"Refusing to use existing unowned infrastructure container: {container_name}")
+            else:
+                result = await docker_start_container(cfg)
+                if result.get("status") == "error":
+                    raise RuntimeError(f"Failed starting dependency {name}: {result.get('error')}")
         else:
-            result = await docker_start_container(cfg)
-            if result.get("status") == "error":
-                raise RuntimeError(f"Failed starting dependency {name}: {result.get('error')}")
+            print(f"[STARTUP] docker unavailable, using externally managed {name}", flush=True)
         deadline = time.monotonic() + float(cfg.get("startup_timeout", 90))
         while time.monotonic() < deadline:
             if await _dependency_ready(name):
@@ -988,10 +992,10 @@ async def _startup():
         else:
             raise RuntimeError(f"Timed out waiting for dependency {name}")
         STATE[name] = {
-            "type": "docker",
+            "type": "docker" if docker_managed else "external",
             "container_name": container_name,
-            "container_id": docker_get_container_id(container_name),
-            "running": docker_container_running(container_name),
+            "container_id": docker_get_container_id(container_name) if docker_managed else None,
+            "running": docker_container_running(container_name) if docker_managed else True,
         }
 
     for name, cfg in CONFIG.get("services", {}).items():
