@@ -99,12 +99,7 @@ class RabbitMQJobQueue:
             "updated_at": now,
         }
         await self._save(job)
-        message = Message(
-            json.dumps(job, separators=(",", ":"), ensure_ascii=False).encode("utf-8"),
-            delivery_mode=DeliveryMode.PERSISTENT,
-            content_type="application/json",
-            message_id=job_id,
-        )
+        message = self._build_message(job)
         try:
             await self._channel.default_exchange.publish(message, routing_key=self._queue_name)
         except Exception:
@@ -116,19 +111,15 @@ class RabbitMQJobQueue:
         raw = await self._redis.get(self._status_key(job_id))
         if raw is None:
             return None
-        if isinstance(raw, bytes):
-            raw = raw.decode("utf-8")
-        return json.loads(raw)
+        return json.loads(self._decode(raw))
 
     async def stats(self, job_type: str | None = None) -> dict[str, int]:
-        keys = [key async for key in self._redis.scan_iter(match="qopsec:jobs:*")]
+        keys = await self._job_keys()
         counts = {"queued": 0, "running": 0, "succeeded": 0, "failed": 0}
         for raw in (await self._redis.mget(keys) if keys else []):
             if raw is None:
                 continue
-            if isinstance(raw, bytes):
-                raw = raw.decode("utf-8")
-            job = json.loads(raw)
+            job = json.loads(self._decode(raw))
             if job_type is not None and job.get("job_type") != job_type:
                 continue
             status = job.get("status")
@@ -150,14 +141,11 @@ class RabbitMQJobQueue:
         """
         cutoff = time.time() - max(0.0, max_age_seconds)
         recovered = 0
-        keys = [key async for key in self._redis.scan_iter(match="qopsec:jobs:*")]
-        for key in keys:
+        for key in await self._job_keys():
             raw = await self._redis.get(key)
             if raw is None:
                 continue
-            if isinstance(raw, bytes):
-                raw = raw.decode("utf-8")
-            job = json.loads(raw)
+            job = json.loads(self._decode(raw))
             if job.get("status") != "running":
                 continue
             if float(job.get("updated_at") or job.get("created_at") or 0) > cutoff:
@@ -174,13 +162,32 @@ class RabbitMQJobQueue:
     async def _save(self, job: dict[str, Any]) -> None:
         await self._redis.set(
             self._status_key(job["job_id"]),
-            json.dumps(job, separators=(",", ":"), ensure_ascii=False),
+            self._encode(job),
             ex=self._job_ttl_seconds,
         )
 
     @staticmethod
     def _status_key(job_id: str) -> str:
         return f"qopsec:jobs:{job_id}"
+
+    @staticmethod
+    def _encode(job: dict[str, Any]) -> str:
+        return json.dumps(job, separators=(",", ":"), ensure_ascii=False)
+
+    @staticmethod
+    def _decode(raw: Any) -> str:
+        return raw.decode("utf-8") if isinstance(raw, bytes) else raw
+
+    def _build_message(self, job: dict[str, Any]) -> Message:
+        return Message(
+            self._encode(job).encode("utf-8"),
+            delivery_mode=DeliveryMode.PERSISTENT,
+            content_type="application/json",
+            message_id=job["job_id"],
+        )
+
+    async def _job_keys(self) -> list[Any]:
+        return [key async for key in self._redis.scan_iter(match="qopsec:jobs:*")]
 
     async def _update(self, job_id: str, status: str, result: Any = None, error: str | None = None,
                       attempts: int | None = None) -> None:
@@ -223,13 +230,7 @@ class RabbitMQJobQueue:
     async def _republish(self, job: dict[str, Any]) -> None:
         if self._channel is None or self._queue is None:
             return
-        message = Message(
-            json.dumps(job, separators=(",", ":"), ensure_ascii=False).encode("utf-8"),
-            delivery_mode=DeliveryMode.PERSISTENT,
-            content_type="application/json",
-            message_id=job["job_id"],
-        )
-        await self._channel.default_exchange.publish(message, routing_key=self._queue_name)
+        await self._channel.default_exchange.publish(self._build_message(job), routing_key=self._queue_name)
 
     async def health(self) -> dict[str, Any]:
         return {
